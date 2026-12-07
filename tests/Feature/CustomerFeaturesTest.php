@@ -66,7 +66,7 @@ class CustomerFeaturesTest extends TestCase
 
         $this->actingAs($customer, 'sanctum')
             ->postJson('/api/v1/coupons/validate', [
-                'code' => 'yala10',
+                'code' => 'kanguro10',
                 'subtotal' => 100,
                 'delivery_fee' => 50,
             ])

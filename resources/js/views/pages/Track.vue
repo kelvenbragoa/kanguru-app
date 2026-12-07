@@ -9,7 +9,13 @@ import LiveMap from '@/components/LiveMap.vue';
 
 const route = useRoute();
 const toast = useToast();
-const code = ref(typeof route.query.code === 'string' ? route.query.code : '');
+const initialCode = (() => {
+    const q = route.query;
+    if (typeof q.code === 'string' && q.code.trim()) return q.code;
+    if (typeof q.codigo === 'string' && q.codigo.trim()) return q.codigo;
+    return '';
+})();
+const code = ref(initialCode);
 const loading = ref(false);
 const result = ref(null);
 let timer = null;

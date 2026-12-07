@@ -72,7 +72,7 @@ return new class extends Migration
         $now = now();
         DB::table('coupons')->insert([
             [
-                'code' => 'YALA10',
+                'code' => 'KANGURO10',
                 'discount_type' => 'percent',
                 'value' => 10,
                 'applies_to' => 'subtotal',

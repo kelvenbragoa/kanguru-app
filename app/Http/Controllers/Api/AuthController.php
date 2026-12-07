@@ -21,7 +21,8 @@ class AuthController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
-            'role_id' => 'required|exists:roles,id',
+            // Apenas cliente (3) ou motorista (4) — nunca admin/manager via API pública
+            'role_id' => 'nullable|integer|in:3,4',
             'phone' => 'nullable|string|max:20',
             'document' => 'nullable|string|max:20',
             'address' => 'nullable|string',
@@ -38,12 +39,17 @@ class AuthController extends Controller
             ], 422);
         }
 
+        $roleId = (int) ($request->role_id ?: 3);
+        if (! in_array($roleId, [3, 4], true)) {
+            $roleId = 3;
+        }
+
         try {
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
-                'role_id' => $request->role_id,
+                'role_id' => $roleId,
                 'is_active' => true,
             ]);
 

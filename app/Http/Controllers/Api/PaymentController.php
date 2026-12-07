@@ -212,9 +212,9 @@ class PaymentController extends Controller
         $order = $payment->order;
         $role = $user?->role?->name;
         $isAdmin = in_array($role, ['admin', 'manager'], true);
-        $isOwner = $order?->user_id === $user?->id;
         $isDriver = $order?->agent_user_id === $user?->id;
 
+        // Dinheiro: motorista (na entrega) ou admin. Digital: só admin/manager (nunca o cliente).
         if ($payment->payment_method === 'cash') {
             if (! $isAdmin && ! $isDriver) {
                 return response()->json([
@@ -222,7 +222,7 @@ class PaymentController extends Controller
                     'message' => 'Cash payments are confirmed on delivery',
                 ], 403);
             }
-        } elseif (! $isAdmin && ! $isOwner) {
+        } elseif (! $isAdmin) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Unauthorized',

@@ -66,7 +66,7 @@ class PaymentTest extends TestCase
             ->assertUnprocessable();
     }
 
-    public function test_customer_can_confirm_mpesa_payment(): void
+    public function test_customer_cannot_confirm_mpesa_payment(): void
     {
         $customer = $this->makeUser(3);
         $order = $this->makeOrder($customer);
@@ -77,6 +77,26 @@ class PaymentTest extends TestCase
             'status' => 'pending',
         ]);
         $token = $customer->createToken('test')->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson("/api/v1/payments/{$payment->id}/confirm", [
+                'transaction_id' => 'MPESA-ABC',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_confirm_mpesa_payment(): void
+    {
+        $customer = $this->makeUser(3);
+        $admin = $this->makeUser(1);
+        $order = $this->makeOrder($customer);
+        $payment = Payment::create([
+            'order_id' => $order->id,
+            'amount' => 100,
+            'payment_method' => 'mpesa',
+            'status' => 'pending',
+        ]);
+        $token = $admin->createToken('test')->plainTextToken;
 
         $this->withToken($token)
             ->postJson("/api/v1/payments/{$payment->id}/confirm", [
