@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>Kanguro — Tudo chega até você.</title>
+        <title>Kanguro - Tudo chega até você.</title>
         <meta name="theme-color" content="#FFD102">
         <meta name="description" content="Kanguro é a super app que reúne comida, compras, transporte e serviços numa única aplicação, pensada para Moçambique.">
 
