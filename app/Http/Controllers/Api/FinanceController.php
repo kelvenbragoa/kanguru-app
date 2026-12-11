@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\LedgerEntry;
+use App\Models\Order;
 use App\Models\Payout;
 use App\Models\Shop;
 use Illuminate\Http\Request;
@@ -162,22 +163,72 @@ class FinanceController extends Controller
 
     public function businessEarnings(Request $request)
     {
-        $shopIds = Shop::query()->where('owner_user_id', $request->user()->id)->pluck('id');
+        $shops = Shop::query()->where('owner_user_id', $request->user()->id)->orderBy('name')->get();
+        $shopIds = $shops->pluck('id');
 
-        $entries = LedgerEntry::query()
+        $base = LedgerEntry::query()
             ->where('beneficiary_type', LedgerEntry::TYPE_PARTNER)
-            ->whereIn('shop_id', $shopIds)
-            ->latest()
-            ->limit(100)
+            ->whereIn('shop_id', $shopIds);
+
+        $entries = (clone $base)->latest()->limit(100)->get();
+
+        $weekEntries = (clone $base)
+            ->where('status', '!=', LedgerEntry::STATUS_VOID)
+            ->where('created_at', '>=', now()->subWeeks(8)->startOfWeek())
             ->get();
+
+        $weeks = $weekEntries
+            ->groupBy(fn (LedgerEntry $entry) => $entry->created_at->copy()->startOfWeek()->toDateString())
+            ->map(fn ($group, $start) => [
+                'week_start' => $start,
+                'amount' => round((float) $group->sum('amount'), 2),
+                'count' => $group->count(),
+            ])
+            ->sortBy('week_start')
+            ->values();
 
         return response()->json([
             'status' => 'success',
             'data' => [
-                'payable' => round((float) $entries->where('status', LedgerEntry::STATUS_PAYABLE)->sum('amount'), 2),
-                'paid' => round((float) $entries->where('status', LedgerEntry::STATUS_PAID)->sum('amount'), 2),
+                'payable' => round((float) (clone $base)->where('status', LedgerEntry::STATUS_PAYABLE)->sum('amount'), 2),
+                'paid' => round((float) (clone $base)->where('status', LedgerEntry::STATUS_PAID)->sum('amount'), 2),
                 'entries' => $entries,
+                'weeks' => $weeks,
+                'commission_recorded' => round((float) Order::query()->whereIn('shop_id', $shopIds)->sum('commission_amount'), 2),
+                'commission' => $shops->map(fn (Shop $shop) => [
+                    'shop_id' => $shop->id,
+                    'shop_name' => $shop->name,
+                    'rate' => (float) ($shop->commission_rate ?? config('kanguro.partner_commission_rate')),
+                ])->values(),
             ],
+        ]);
+    }
+
+    public function businessPayouts(Request $request)
+    {
+        $shopIds = Shop::query()->where('owner_user_id', $request->user()->id)->pluck('id');
+
+        $payouts = Payout::query()
+            ->where('beneficiary_type', LedgerEntry::TYPE_PARTNER)
+            ->where(function ($query) use ($shopIds, $request) {
+                $query->whereIn('shop_id', $shopIds)
+                    ->orWhere('user_id', $request->user()->id);
+            })
+            ->latest()
+            ->limit(50)
+            ->get([
+                'id',
+                'shop_id',
+                'period_start',
+                'period_end',
+                'amount',
+                'status',
+                'paid_at',
+            ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $payouts,
         ]);
     }
 }

@@ -13,6 +13,7 @@ class Product extends Model
         'price' => 'decimal:2',
         'weight' => 'decimal:2',
         'stock_qty' => 'integer',
+        'stock_before_sold_out' => 'integer',
         'low_stock_threshold' => 'integer',
     ];
 

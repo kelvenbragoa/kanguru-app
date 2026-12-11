@@ -218,15 +218,80 @@ class BusinessController extends Controller
     {
         $product = $this->findOwnedProduct($request->user(), $id);
         $soldOutId = ProductStatus::query()->where('name', 'Esgotado')->value('id');
+        $previous = $product->stock_qty;
 
         $product->update([
+            'stock_before_sold_out' => ($previous !== null && $previous > 0)
+                ? $previous
+                : $product->stock_before_sold_out,
             'stock_qty' => 0,
             'product_status_id' => $soldOutId ?? $product->product_status_id,
+        ]);
+
+        StockMovement::create([
+            'product_id' => $product->id,
+            'shop_id' => $product->shop_id,
+            'delta' => $previous ? -1 * (int) $previous : 0,
+            'stock_after' => 0,
+            'reason' => 'sold_out',
+            'note' => 'Marcado como esgotado',
         ]);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Produto marcado como esgotado',
+            'data' => $product->fresh(['shop', 'productCategory', 'productStatus']),
+        ]);
+    }
+
+    public function restoreProduct(Request $request, string $id)
+    {
+        $product = $this->findOwnedProduct($request->user(), $id);
+
+        $validator = Validator::make($request->all(), [
+            'stock_qty' => 'nullable|integer|min:1',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Validation failed',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $qty = $request->filled('stock_qty')
+            ? (int) $request->input('stock_qty')
+            : $product->stock_before_sold_out;
+
+        if ($qty === null || $qty < 1) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Indique a quantidade a repor',
+            ], 422);
+        }
+
+        $activeId = ProductStatus::query()->where('name', 'Ativo')->value('id');
+        $before = (int) ($product->stock_qty ?? 0);
+
+        $product->update([
+            'stock_qty' => $qty,
+            'stock_before_sold_out' => null,
+            'product_status_id' => $activeId ?? $product->product_status_id,
+        ]);
+
+        StockMovement::create([
+            'product_id' => $product->id,
+            'shop_id' => $product->shop_id,
+            'delta' => $qty - $before,
+            'stock_after' => $qty,
+            'reason' => 'restore',
+            'note' => 'Stock reposto',
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Produto reposto',
             'data' => $product->fresh(['shop', 'productCategory', 'productStatus']),
         ]);
     }

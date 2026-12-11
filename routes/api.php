@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\CustomerAccountController;
 use App\Http\Controllers\Api\ScooterController;
 use App\Http\Controllers\Api\ScooterAdminController;
 use App\Http\Controllers\Api\BusinessController;
+use App\Http\Controllers\Api\PartnerShopController;
 use App\Http\Controllers\Api\HotelController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\ServiceController;
@@ -301,7 +302,12 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
     // Kanguro Business (parceiro / dono de loja)
     Route::middleware('role:shop_owner')->prefix('business')->group(function () {
         Route::get('dashboard', [BusinessController::class, 'dashboard']);
+        Route::get('settings', [PartnerShopController::class, 'show']);
+        Route::put('settings', [PartnerShopController::class, 'update']);
+        Route::post('photos', [PartnerShopController::class, 'storePhoto']);
+        Route::delete('photos', [PartnerShopController::class, 'destroyPhoto']);
         Route::get('earnings', [FinanceController::class, 'businessEarnings']);
+        Route::get('payouts', [FinanceController::class, 'businessPayouts']);
         Route::get('orders', [BusinessController::class, 'orders']);
         Route::get('orders/{id}', [BusinessController::class, 'showOrder']);
         Route::post('orders/{id}/reject', [BusinessController::class, 'rejectOrder']);
@@ -311,6 +317,7 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
         Route::post('products', [BusinessController::class, 'storeProduct']);
         Route::put('products/{id}', [BusinessController::class, 'updateProduct']);
         Route::post('products/{id}/sold-out', [BusinessController::class, 'markSoldOut']);
+        Route::post('products/{id}/restore', [BusinessController::class, 'restoreProduct']);
         Route::get('products/export', [BusinessController::class, 'exportProductsCsv']);
         Route::post('products/import', [BusinessController::class, 'importProductsCsv']);
         Route::get('products/{id}/movements', [BusinessController::class, 'productMovements']);

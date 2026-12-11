@@ -95,7 +95,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'email' => 'required|string|email',
             'password' => 'required|string',
-            'app' => 'nullable|in:customer,driver',
+            'app' => 'nullable|in:customer,driver,shop_owner',
         ]);
 
         if ($validator->fails()) {
@@ -151,6 +151,10 @@ class AuthController extends Controller
 
         if ($app === 'driver' && $roleName === 'customer') {
             return 'Esta conta é de cliente. Use a aplicação do cliente.';
+        }
+
+        if ($app === 'shop_owner') {
+            return 'Esta conta não é de parceiro. Use a aplicação correspondente.';
         }
 
         if ($app === 'customer') {

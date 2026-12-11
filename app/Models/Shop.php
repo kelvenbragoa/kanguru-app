@@ -40,6 +40,18 @@ class Shop extends Model
         'commission_rate' => 'decimal:4',
         'latitude' => 'float',
         'longitude' => 'float',
+        'opening_hours' => 'array',
+        'delivery_zone' => 'array',
+        'photos' => 'array',
+        'contract_accepted_at' => 'datetime',
+    ];
+
+    protected $hidden = [
+        'payout_method',
+        'payout_account',
+        'payout_account_name',
+        'contract_reference',
+        'contract_accepted_at',
     ];
 
     protected $appends = ['type_label'];
