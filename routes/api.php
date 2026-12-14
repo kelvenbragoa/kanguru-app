@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\VehicleController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ShopController;
 use App\Http\Controllers\Api\TaxiController;
+use App\Http\Controllers\Api\TaxiFareAdminController;
 use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\UserController;
@@ -230,6 +231,9 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
         Route::post('product-categories', [CatalogController::class, 'storeCategory']);
         Route::put('product-categories/{id}', [CatalogController::class, 'updateCategory']);
         Route::delete('product-categories/{id}', [CatalogController::class, 'destroyCategory']);
+
+        Route::get('taxi-fares', [TaxiFareAdminController::class, 'show']);
+        Route::put('taxi-fares', [TaxiFareAdminController::class, 'update']);
 
         Route::get('scooter-settings', [ScooterAdminController::class, 'settings']);
         Route::put('scooter-settings', [ScooterAdminController::class, 'updateSettings']);

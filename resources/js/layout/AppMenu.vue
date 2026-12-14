@@ -46,6 +46,7 @@ const model = computed(() => {
                 { label: 'Carteiras motoristas', icon: 'pi pi-fw pi-wallet', to: '/admin/driver-wallets' },
                 { label: 'Objectos perdidos', icon: 'pi pi-fw pi-box', to: '/admin/lost-items' },
                 { label: 'Veículos', icon: 'pi pi-fw pi-car', to: '/admin/vehicles' },
+                { label: 'Preços de viagem', icon: 'pi pi-fw pi-dollar', to: '/admin/taxi-fares' },
                 { label: 'Trotinetes', icon: 'pi pi-fw pi-bolt', to: '/admin/scooters' },
             ],
         },

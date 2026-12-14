@@ -163,6 +163,11 @@ const router = createRouter({
                     name: 'scooters.index',
                     component: () => import('@/views/admin/scooters/Index.vue'),
                 },
+                {
+                    path: 'taxi-fares',
+                    name: 'taxi-fares.index',
+                    component: () => import('@/views/admin/taxi/Fares.vue'),
+                },
             ],
         },
         {

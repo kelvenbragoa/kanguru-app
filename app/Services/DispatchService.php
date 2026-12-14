@@ -417,6 +417,10 @@ class DispatchService
 
         $driver->loadMissing('vehicles.vehicleType');
         $type = $driver->vehicles->first()?->vehicleType?->name;
+        $ride = $order->ride_class ? TaxiFare::find((string) $order->ride_class) : null;
+        if ($ride) {
+            return $type === $ride['vehicle'];
+        }
 
         return in_array($type, ['Moto', 'Carro'], true);
     }

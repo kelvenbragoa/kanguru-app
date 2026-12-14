@@ -111,6 +111,7 @@ class OrderController extends Controller
             'delivery_fee' => 'required|numeric|min:0',
             'weight' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
+            'ride_class' => 'nullable|string|in:moto,txopela,carro,conforto',
             'payment_method' => 'nullable|string|in:'.implode(',', Payment::METHODS),
             'payer_phone' => 'nullable|string|max:20',
             'coupon_code' => 'nullable|string|max:40',
@@ -181,13 +182,27 @@ class OrderController extends Controller
         }
 
         $deliveryFee = (float) $request->delivery_fee;
+        $rideClass = null;
         if ($isTaxi && $hasTaxiCoords) {
-            $deliveryFee = TaxiFare::quote(
+            $quoted = TaxiFare::quote(
                 (float) $request->origin_latitude,
                 (float) $request->origin_longitude,
                 (float) $request->destination_latitude,
                 (float) $request->destination_longitude,
-            )['amount'];
+            );
+            $deliveryFee = $quoted['amount'];
+            $requestedClass = $request->input('ride_class');
+            if (is_string($requestedClass) && $requestedClass !== '') {
+                $option = collect($quoted['options'])->firstWhere('code', $requestedClass);
+                if (! is_array($option)) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Classe de viagem inválida.',
+                    ], 422);
+                }
+                $rideClass = $requestedClass;
+                $deliveryFee = (float) $option['amount'];
+            }
         }
 
         DB::beginTransaction();
@@ -210,6 +225,7 @@ class OrderController extends Controller
                 'delivery_fee' => $deliveryFee,
                 'weight' => $request->weight,
                 'notes' => $request->notes,
+                'ride_class' => $rideClass,
                 'scheduled_at' => $request->scheduled_at,
                 'order_status_id' => Order::statusId('pending') ?? 1,
                 'code' => 'KNG-' . time() . '-' . rand(1000, 9999),
@@ -626,9 +642,13 @@ class OrderController extends Controller
                     ], 422);
                 }
 
+                $ride = $order->ride_class ? \App\Services\TaxiFare::find((string) $order->ride_class) : null;
+
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Este táxi só pode ser aceite por moto ou carro.',
+                    'message' => $ride
+                        ? 'Esta viagem é de '.$ride['name'].' e só pode ser aceite com '.$ride['vehicle'].'.'
+                        : 'Este táxi só pode ser aceite por moto ou carro.',
                 ], 422);
             }
 

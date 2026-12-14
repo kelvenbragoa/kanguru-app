@@ -41,7 +41,11 @@ class TaxiTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.distance_km', 0)
-            ->assertJsonPath('data.amount', 80);
+            ->assertJsonPath('data.amount', 80)
+            ->assertJsonCount(4, 'data.options')
+            ->assertJsonPath('data.options.1.code', 'txopela')
+            ->assertJsonPath('data.options.1.amount', 80)
+            ->assertJsonPath('data.options.2.code', 'carro');
     }
 
     public function test_customer_taxi_order_stores_server_price(): void
@@ -108,6 +112,99 @@ class TaxiTest extends TestCase
             'user_id' => $driver->id,
             'type' => 'order_available',
         ]);
+    }
+
+    public function test_admin_saves_fare_and_quote_uses_it(): void
+    {
+        $admin = $this->makeUser(1);
+        $customer = $this->makeUser(3);
+        $rides = [
+            ['code' => 'moto', 'name' => 'Moto', 'detail' => '1 pessoa', 'multiplier' => 0.7, 'vehicle' => 'Moto'],
+            ['code' => 'txopela', 'name' => 'Txopela', 'detail' => 'Até 3 pessoas', 'multiplier' => 1, 'vehicle' => 'Moto'],
+            ['code' => 'carro', 'name' => 'Carro', 'detail' => 'Até 4 pessoas', 'multiplier' => 2, 'vehicle' => 'Carro'],
+            ['code' => 'conforto', 'name' => 'Conforto', 'detail' => 'Ar condicionado', 'multiplier' => 2.5, 'vehicle' => 'Carro'],
+        ];
+
+        $this->actingAs($customer, 'sanctum')
+            ->putJson('/api/v1/taxi-fares', [
+                'base' => 40,
+                'per_km' => 10,
+                'minimum' => 100,
+                'rides' => $rides,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson('/api/v1/taxi-fares', [
+                'base' => 40,
+                'per_km' => 10,
+                'minimum' => 100,
+                'rides' => $rides,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.base', 40)
+            ->assertJsonPath('data.minimum', 100)
+            ->assertJsonPath('data.rides.2.multiplier', 2);
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/taxi/quote', [
+                'origin_latitude' => 0,
+                'origin_longitude' => 0,
+                'destination_latitude' => 0,
+                'destination_longitude' => 0,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.amount', 100)
+            ->assertJsonPath('data.options.2.amount', 200);
+    }
+
+    public function test_car_ride_is_priced_and_offered_only_to_cars(): void
+    {
+        $customer = $this->makeUser(3);
+        $moto = $this->makeDriver(1);
+        $car = $this->makeDriver(2);
+        foreach ([$moto, $car] as $driver) {
+            \App\Models\DriverWallet::create([
+                'user_id' => $driver->id,
+                'driver_type' => \App\Models\DriverWallet::TYPE_FLEET,
+                'balance' => 0,
+            ]);
+        }
+        $typeId = OrderType::where('name', 'Táxi')->value('id');
+
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/orders', [
+                'order_type_id' => $typeId,
+                'origin' => 'Baixa',
+                'destination' => 'Baixa',
+                'origin_latitude' => 0,
+                'origin_longitude' => 0,
+                'destination_latitude' => 0,
+                'destination_longitude' => 0,
+                'delivery_fee' => 1,
+                'payment_method' => 'cash',
+                'ride_class' => 'carro',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.ride_class', 'carro');
+
+        $order = Order::first();
+        $this->assertNotNull($order);
+        $this->assertEquals(137.14, (float) $order->delivery_fee);
+
+        $this->actingAs($moto, 'sanctum')
+            ->getJson('/api/v1/driver/available-orders')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->actingAs($moto, 'sanctum')
+            ->postJson('/api/v1/driver/orders/'.$order->id.'/accept')
+            ->assertStatus(422);
+
+        $this->actingAs($car, 'sanctum')
+            ->getJson('/api/v1/driver/available-orders')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     }
 
     public function test_taxi_is_offered_only_to_moto_and_car(): void
