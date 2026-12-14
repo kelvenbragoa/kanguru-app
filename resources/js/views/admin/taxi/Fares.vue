@@ -12,25 +12,24 @@ const vehicleOptions = [
     { label: 'Carro', value: 'Carro' },
 ];
 
-const form = ref({
-    base: 50,
-    per_km: 25,
-    minimum: 80,
-    rides: [],
-});
+const form = ref({ rides: [] });
 
 const money = (value) =>
     `${Number(value || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MZN`;
 
-const preview = computed(() => {
+const classAmount = (ride) => {
     const distance = Number(exampleKm.value) || 0;
-    const fare = Math.max(Number(form.value.minimum) || 0, (Number(form.value.base) || 0) + (Number(form.value.per_km) || 0) * distance);
-    return (form.value.rides || []).map((ride) => ({
+    const raw = (Number(ride.base) || 0) + (Number(ride.per_km) || 0) * distance;
+    return Math.max(Number(ride.minimum) || 0, Math.round(raw * 100) / 100);
+};
+
+const preview = computed(() =>
+    (form.value.rides || []).map((ride) => ({
         code: ride.code,
-        name: ride.name,
-        amount: Math.round(fare * (Number(ride.multiplier) || 0) * 100) / 100,
-    }));
-});
+        name: ride.name || ride.code,
+        amount: classAmount(ride),
+    })),
+);
 
 const load = async () => {
     loading.value = true;
@@ -47,7 +46,7 @@ const load = async () => {
 const save = async () => {
     saving.value = true;
     try {
-        const response = await http.put('/taxi-fares', form.value);
+        const response = await http.put('/taxi-fares', { rides: form.value.rides });
         form.value = apiPayload(response);
         toast.add({ severity: 'success', summary: 'Preços guardados', life: 2500 });
     } catch (error) {
@@ -63,61 +62,57 @@ onMounted(load);
 <template>
     <div class="flex flex-col gap-4">
         <div class="card">
-            <div class="mb-4">
-                <h2 class="m-0">Preços de viagem</h2>
-                <p class="text-muted-color mt-1 mb-0">
-                    A Txopela usa a tarifa da distância. As outras classes multiplicam esse valor. O factor 1 mantém o mesmo preço.
-                </p>
+            <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+                <div>
+                    <h2 class="m-0">Preços de viagem</h2>
+                    <p class="text-muted-color mt-1 mb-0">
+                        Cada classe tem a sua base, o valor por quilómetro e o mínimo. O preço é o maior entre o mínimo e a base mais os quilómetros.
+                    </p>
+                </div>
+                <Button label="Guardar" icon="pi pi-save" :loading="saving" :disabled="loading" @click="save" />
             </div>
+        </div>
 
+        <div v-for="ride in form.rides" :key="ride.code" class="card">
             <div class="grid grid-cols-12 gap-3">
                 <div class="col-span-12 md:col-span-4">
+                    <label class="font-semibold block mb-2">Nome</label>
+                    <InputText v-model="ride.name" class="w-full" :disabled="loading" />
+                </div>
+                <div class="col-span-12 md:col-span-4">
+                    <label class="font-semibold block mb-2">Descrição</label>
+                    <InputText v-model="ride.detail" class="w-full" :disabled="loading" />
+                </div>
+                <div class="col-span-12 md:col-span-4">
+                    <label class="font-semibold block mb-2">Motorista</label>
+                    <Select v-model="ride.vehicle" :options="vehicleOptions" optionLabel="label" optionValue="value" class="w-full" :disabled="loading" />
+                </div>
+                <div class="col-span-12 md:col-span-4">
                     <label class="font-semibold block mb-2">Base (MZN)</label>
-                    <InputNumber v-model="form.base" class="w-full" :min="0" :minFractionDigits="0" :maxFractionDigits="2" :disabled="loading" />
+                    <InputNumber v-model="ride.base" class="w-full" :min="0" :minFractionDigits="0" :maxFractionDigits="2" :disabled="loading" />
                 </div>
                 <div class="col-span-12 md:col-span-4">
                     <label class="font-semibold block mb-2">Por km (MZN)</label>
-                    <InputNumber v-model="form.per_km" class="w-full" :min="0" :minFractionDigits="0" :maxFractionDigits="2" :disabled="loading" />
+                    <InputNumber v-model="ride.per_km" class="w-full" :min="0" :minFractionDigits="0" :maxFractionDigits="2" :disabled="loading" />
                 </div>
                 <div class="col-span-12 md:col-span-4">
                     <label class="font-semibold block mb-2">Mínimo (MZN)</label>
-                    <InputNumber v-model="form.minimum" class="w-full" :min="0" :minFractionDigits="0" :maxFractionDigits="2" :disabled="loading" />
+                    <InputNumber v-model="ride.minimum" class="w-full" :min="0" :minFractionDigits="0" :maxFractionDigits="2" :disabled="loading" />
                 </div>
             </div>
         </div>
 
         <div class="card">
-            <h3 class="mt-0 mb-3">Classes</h3>
-            <div v-for="ride in form.rides" :key="ride.code" class="grid grid-cols-12 gap-3 mb-3">
-                <div class="col-span-12 md:col-span-3">
-                    <label class="font-semibold block mb-2">Nome</label>
-                    <InputText v-model="ride.name" class="w-full" :disabled="loading" />
-                </div>
-                <div class="col-span-12 md:col-span-3">
-                    <label class="font-semibold block mb-2">Descrição</label>
-                    <InputText v-model="ride.detail" class="w-full" :disabled="loading" />
-                </div>
-                <div class="col-span-6 md:col-span-3">
-                    <label class="font-semibold block mb-2">Factor</label>
-                    <InputNumber v-model="ride.multiplier" class="w-full" :min="0.01" :max="20" :minFractionDigits="2" :maxFractionDigits="4" :disabled="loading" />
-                </div>
-                <div class="col-span-6 md:col-span-3">
-                    <label class="font-semibold block mb-2">Motorista</label>
-                    <Select v-model="ride.vehicle" :options="vehicleOptions" optionLabel="label" optionValue="value" class="w-full" :disabled="loading" />
-                </div>
-            </div>
-
-            <div class="flex flex-col md:flex-row md:items-end gap-3 mt-2">
+            <div class="flex flex-col md:flex-row md:items-end gap-3">
                 <div class="w-full md:w-14rem">
                     <label class="font-semibold block mb-2">Exemplo (km)</label>
                     <InputNumber v-model="exampleKm" class="w-full" :min="0" :maxFractionDigits="1" />
                 </div>
-                <div class="flex flex-wrap gap-3 text-sm">
+                <div class="flex flex-wrap gap-3 text-sm pb-2">
                     <span v-for="item in preview" :key="item.code">
                         <strong>{{ item.name }}</strong> {{ money(item.amount) }}
                     </span>
                 </div>
-                <Button label="Guardar" icon="pi pi-save" class="md:ml-auto" :loading="saving" :disabled="loading" @click="save" />
             </div>
         </div>
     </div>

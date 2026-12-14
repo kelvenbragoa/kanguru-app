@@ -2,32 +2,31 @@
 
 namespace App\Services;
 
-use App\Models\TaxiFareSetting;
 use App\Models\TaxiRideClass;
 
 class TaxiFare
 {
     public static function quote(float $originLat, float $originLng, float $destinationLat, float $destinationLng): array
     {
-        $settings = TaxiFareSetting::current();
         $km = self::distanceKm($originLat, $originLng, $destinationLat, $destinationLng);
-        $amount = max((float) $settings->minimum, round((float) $settings->base + ((float) $settings->per_km * $km), 2));
+        $options = self::options($km);
+        $txopela = collect($options)->firstWhere('code', 'txopela') ?? ($options[0] ?? null);
 
         return [
             'distance_km' => round($km, 2),
-            'amount' => $amount,
+            'amount' => (float) ($txopela['amount'] ?? 0),
             'currency' => 'MZN',
-            'base' => (float) $settings->base,
-            'per_km' => (float) $settings->per_km,
-            'minimum' => (float) $settings->minimum,
-            'options' => self::options($amount),
+            'base' => (float) ($txopela['base'] ?? 0),
+            'per_km' => (float) ($txopela['per_km'] ?? 0),
+            'minimum' => (float) ($txopela['minimum'] ?? 0),
+            'options' => $options,
         ];
     }
 
     /**
-     * Classes saved in the admin screen. Txopela multiplier 1 is the distance fare.
+     * Each class has its own base, price per kilometre and minimum.
      *
-     * @return list<array{code: string, name: string, detail: string, multiplier: float, vehicle: string}>
+     * @return list<array{code: string, name: string, detail: string, base: float, per_km: float, minimum: float, vehicle: string}>
      */
     public static function rides(): array
     {
@@ -41,7 +40,9 @@ class TaxiFare
                 'code' => $ride->code,
                 'name' => $ride->name,
                 'detail' => (string) $ride->detail,
-                'multiplier' => (float) $ride->multiplier,
+                'base' => (float) $ride->base,
+                'per_km' => (float) $ride->per_km,
+                'minimum' => (float) $ride->minimum,
                 'vehicle' => $ride->vehicle,
             ])
             ->all();
@@ -58,15 +59,23 @@ class TaxiFare
         return null;
     }
 
-    public static function options(float $baseAmount): array
+    public static function options(float $km): array
     {
-        return array_map(function (array $ride) use ($baseAmount) {
+        return array_map(function (array $ride) use ($km) {
+            $amount = max(
+                (float) $ride['minimum'],
+                round((float) $ride['base'] + ((float) $ride['per_km'] * $km), 2)
+            );
+
             return [
                 'code' => $ride['code'],
                 'name' => $ride['name'],
                 'detail' => $ride['detail'],
                 'vehicle' => $ride['vehicle'],
-                'amount' => round($baseAmount * $ride['multiplier'], 2),
+                'base' => (float) $ride['base'],
+                'per_km' => (float) $ride['per_km'],
+                'minimum' => (float) $ride['minimum'],
+                'amount' => $amount,
             ];
         }, self::rides());
     }

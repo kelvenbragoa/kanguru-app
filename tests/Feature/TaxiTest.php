@@ -119,32 +119,26 @@ class TaxiTest extends TestCase
         $admin = $this->makeUser(1);
         $customer = $this->makeUser(3);
         $rides = [
-            ['code' => 'moto', 'name' => 'Moto', 'detail' => '1 pessoa', 'multiplier' => 0.7, 'vehicle' => 'Moto'],
-            ['code' => 'txopela', 'name' => 'Txopela', 'detail' => 'Até 3 pessoas', 'multiplier' => 1, 'vehicle' => 'Moto'],
-            ['code' => 'carro', 'name' => 'Carro', 'detail' => 'Até 4 pessoas', 'multiplier' => 2, 'vehicle' => 'Carro'],
-            ['code' => 'conforto', 'name' => 'Conforto', 'detail' => 'Ar condicionado', 'multiplier' => 2.5, 'vehicle' => 'Carro'],
+            ['code' => 'moto', 'name' => 'Moto', 'detail' => '1 pessoa', 'base' => 20, 'per_km' => 5, 'minimum' => 40, 'vehicle' => 'Moto'],
+            ['code' => 'txopela', 'name' => 'Txopela', 'detail' => 'Até 3 pessoas', 'base' => 40, 'per_km' => 10, 'minimum' => 100, 'vehicle' => 'Moto'],
+            ['code' => 'carro', 'name' => 'Carro', 'detail' => 'Até 4 pessoas', 'base' => 10, 'per_km' => 5, 'minimum' => 200, 'vehicle' => 'Carro'],
+            ['code' => 'conforto', 'name' => 'Conforto', 'detail' => 'Ar condicionado', 'base' => 80, 'per_km' => 20, 'minimum' => 250, 'vehicle' => 'Carro'],
         ];
 
         $this->actingAs($customer, 'sanctum')
             ->putJson('/api/v1/taxi-fares', [
-                'base' => 40,
-                'per_km' => 10,
-                'minimum' => 100,
                 'rides' => $rides,
             ])
             ->assertForbidden();
 
         $this->actingAs($admin, 'sanctum')
             ->putJson('/api/v1/taxi-fares', [
-                'base' => 40,
-                'per_km' => 10,
-                'minimum' => 100,
                 'rides' => $rides,
             ])
             ->assertOk()
-            ->assertJsonPath('data.base', 40)
-            ->assertJsonPath('data.minimum', 100)
-            ->assertJsonPath('data.rides.2.multiplier', 2);
+            ->assertJsonPath('data.rides.1.base', 40)
+            ->assertJsonPath('data.rides.1.minimum', 100)
+            ->assertJsonPath('data.rides.2.per_km', 5);
 
         $this->actingAs($customer, 'sanctum')
             ->postJson('/api/v1/taxi/quote', [
